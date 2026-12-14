@@ -2,6 +2,7 @@
 # 🧬 scRNA-seq 세포 유형 분류 및 그룹 비교 웹 앱
 
 단일세포 RNA 시퀀싱(scRNA-seq) 데이터를 입력하여 **마커 유전자 발현을 기준으로 세포 유형을 추정하고, 대조군과 실험군의 세포 구성 및 마커 발현량을 비교하는 Streamlit 웹 애플리케이션**입니다.
+file:///C:/Users/%EA%B9%80%EC%9C%A4%EC%A3%BC/OneDrive/Desktop/%ED%94%84%EA%B8%B0%EB%8D%B0%20%EA%B8%B0%EB%A7%90%20%EB%8D%B0%EC%9D%B4%ED%84%B0/cellscope_v2%20(1).html
 
 췌장, 면역계, 뇌 조직의 마커 유전자 목록을 제공하며, 사용자가 새로운 세포 유형과 마커를 직접 추가할 수 있습니다.
 
