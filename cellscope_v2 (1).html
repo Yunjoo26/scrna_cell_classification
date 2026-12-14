@@ -1,0 +1,2045 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CellScope — 마커 유전자 기반 단일세포 유형 분류 및 그룹 비교 플랫폼</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- fflate for in-browser .gz and .tar.gz decompression -->
+  <script src="https://cdn.jsdelivr.net/npm/fflate@0.8.2/umd/index.js"></script>
+  <!-- Google Fonts: Inter & Noto Sans KR -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Noto Sans KR"', 'Inter', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#f0fdfa',
+              100: '#ccfbf1',
+              500: '#14b8a6',
+              600: '#0d9488',
+              700: '#0f766e',
+              900: '#134e4a',
+            },
+            g1: '#4C72B0',
+            g2: '#DD8452',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Noto Sans KR', 'Inter', sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    .custom-scrollbar::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-track {
+      background: #f1f5f9;
+      border-radius: 9999px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-teal-100 selection:text-teal-900">
+
+  <!-- Top Navigation Bar -->
+  <header class="bg-slate-900 text-white border-b border-slate-800 sticky top-0 z-30 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-teal-400 to-cyan-600 flex items-center justify-center text-xl shadow-inner shrink-0">
+          🧬
+        </div>
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-white">
+              마커 유전자 기반 단일세포 유형 분류 및 그룹 비교 플랫폼
+            </h1>
+            <span class="px-2 py-0.5 text-xs font-semibold rounded-full bg-teal-500/20 text-teal-300 border border-teal-500/30">
+              CellScope Web
+            </span>
+          </div>
+          <p class="text-xs sm:text-sm text-slate-300 mt-0.5">
+            두 그룹(<strong class="text-sky-300 font-semibold">정상 대조군 vs 실험군</strong>)의 10x Genomics 단일세포 데이터를 브라우저에서 즉시 정규화·분류·비교합니다.
+          </p>
+        </div>
+      </div>
+
+      <!-- Quick Demo Action -->
+      <div class="flex items-center gap-2 shrink-0">
+        <button
+          id="btnLoadDemoTop"
+          type="button"
+          class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-teal-500 hover:bg-teal-400 active:bg-teal-600 text-slate-950 font-bold text-xs sm:text-sm transition shadow-md cursor-pointer"
+        >
+          <span>🧪</span>
+          <span>데모 데이터 바로 불러오기 (췌장/당뇨병 모델)</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Notification / Toast Banner -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-md w-full px-4 pointer-events-none"></div>
+
+  <!-- Main Content Container -->
+  <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+
+    <!-- Overview Info Banner -->
+    <section class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm">
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div class="space-y-1">
+          <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
+            <span class="inline-block w-2 h-2 rounded-full bg-teal-500"></span>
+            파이썬/CMD 설치 없이 브라우저에서 바로 실행되는 분석 환경
+          </h2>
+          <p class="text-sm text-slate-600 leading-relaxed">
+            <strong>.tar.gz / .tgz</strong> 압축 파일, 개별 <strong>matrix.mtx / genes.tsv / barcodes.tsv</strong> 3개 파일, 또는 일반 <strong>단일 CSV / TSV 유전자 발현 행렬 표</strong>를 업로드하거나, 상단의 <strong>데모 데이터</strong> 버튼으로 즉시 발표 및 테스트를 진행할 수 있습니다.
+          </p>
+        </div>
+        <div class="flex flex-wrap gap-2 text-xs font-medium text-slate-600 shrink-0">
+          <span class="px-3 py-1.5 rounded-lg bg-slate-100 border border-slate-200">1. QC 필터링 (min_genes)</span>
+          <span class="px-3 py-1.5 rounded-lg bg-slate-100 border border-slate-200">2. CP10K 정규화</span>
+          <span class="px-3 py-1.5 rounded-lg bg-slate-100 border border-slate-200">3. 마커 점수 기반 자동 분류</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         STEP 1: Two-Group Data Input (Control vs Treatment)
+    ====================================================================== -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="px-6 py-4 bg-slate-50 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5">
+          <span class="w-7 h-7 rounded-lg bg-slate-900 text-white text-sm font-bold flex items-center justify-center">1</span>
+          <h2 class="text-lg font-bold text-slate-900">1단계: 비교할 두 그룹 데이터 입력 (Control vs Treatment)</h2>
+        </div>
+
+        <!-- Upload Mode Toggle -->
+        <div class="inline-flex flex-wrap rounded-xl bg-slate-200/80 p-1 text-xs font-semibold gap-1">
+          <button
+            type="button"
+            id="modeArchiveBtn"
+            class="px-3 py-1.5 rounded-lg bg-white text-slate-900 shadow-sm transition cursor-pointer"
+          >
+            ① .tar.gz / .tgz 압축 업로드
+          </button>
+          <button
+            type="button"
+            id="modeSplitBtn"
+            class="px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition cursor-pointer"
+          >
+            ② 개별 3개 파일 (.mtx / .tsv)
+          </button>
+          <button
+            type="button"
+            id="modeMatrixTableBtn"
+            class="px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition cursor-pointer"
+          >
+            ③ 단일 CSV / TSV 발현 행렬 표
+          </button>
+        </div>
+      </div>
+
+      <div class="p-6 space-y-5">
+        <!-- Demo Quick Load Strip -->
+        <div class="rounded-xl bg-teal-50/80 border border-teal-200 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="text-sm text-teal-950">
+            <span class="font-bold">💡 로컬 파일 형식 오류가 있거나 즉시 시연이 필요하신가요?</span>
+            <span class="block sm:inline text-teal-800 text-xs sm:text-sm sm:ml-1">
+              내장된 췌장/당뇨병 단일세포 데이터를 불러와 전체 파이프라인을 바로 테스트할 수 있습니다.
+            </span>
+          </div>
+          <button
+            id="btnLoadDemoCard"
+            type="button"
+            class="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-semibold text-xs sm:text-sm transition shadow-sm shrink-0 cursor-pointer"
+          >
+            🧪 데모 데이터 바로 불러오기
+          </button>
+        </div>
+
+        <!-- Two Group Upload Cards -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <!-- Group 1: Control -->
+          <div class="rounded-2xl border-2 border-dashed border-sky-200 bg-sky-50/40 p-5 flex flex-col justify-between transition hover:border-sky-400">
+            <div>
+              <div class="flex items-center justify-between mb-3">
+                <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
+                  <span class="text-lg">🔵</span>
+                  <span>대조군 (Group 1: Control)</span>
+                </h3>
+                <span id="g1StatusBadge" class="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-slate-200 text-slate-600">
+                  대기 중
+                </span>
+              </div>
+
+              <!-- Archive Mode Input -->
+              <div id="g1ArchiveBox" class="space-y-2">
+                <label class="block text-xs font-medium text-slate-600">
+                  정상군 <code class="px-1.5 py-0.5 bg-white rounded border border-slate-200 text-slate-800">counts.tar.gz</code> 또는 <code class="px-1.5 py-0.5 bg-white rounded border border-slate-200 text-slate-800">.tgz</code> 업로드
+                </label>
+                <input
+                  type="file"
+                  id="g1ArchiveInput"
+                  accept=".gz,.tgz,.tar"
+                  class="block w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3.5 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-sky-600 file:text-white hover:file:bg-sky-700 file:cursor-pointer bg-white rounded-xl border border-slate-200 p-1.5"
+                />
+              </div>
+
+              <!-- Split 3 Files Input -->
+              <div id="g1SplitBox" class="hidden space-y-2.5">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">1) 행렬 파일 (matrix.mtx 또는 .mtx.gz)</label>
+                  <input type="file" id="g1MtxInput" accept=".mtx,.gz" class="block w-full text-xs text-slate-600 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-sky-600 file:text-white bg-white rounded-lg border border-slate-200 p-1" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">2) 유전자 파일 (genes.tsv / features.tsv)</label>
+                  <input type="file" id="g1GenesInput" accept=".tsv,.txt,.gz" class="block w-full text-xs text-slate-600 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-sky-600 file:text-white bg-white rounded-lg border border-slate-200 p-1" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">3) 바코드 파일 (barcodes.tsv)</label>
+                  <input type="file" id="g1BarcodesInput" accept=".tsv,.txt,.gz" class="block w-full text-xs text-slate-600 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-sky-600 file:text-white bg-white rounded-lg border border-slate-200 p-1" />
+                </div>
+              </div>
+
+              <!-- Single CSV / TSV Expression Matrix Table Input -->
+              <div id="g1TableBox" class="hidden space-y-2">
+                <label class="block text-xs font-medium text-slate-600">
+                  정상군 발현 행렬 표 (<code class="px-1.5 py-0.5 bg-white rounded border border-slate-200 text-slate-800">.csv</code>, <code class="px-1.5 py-0.5 bg-white rounded border border-slate-200 text-slate-800">.tsv</code>, <code class="px-1.5 py-0.5 bg-white rounded border border-slate-200 text-slate-800">.txt</code> — 행: 유전자, 열: 세포)
+                </label>
+                <input
+                  type="file"
+                  id="g1TableInput"
+                  accept=".csv,.tsv,.txt,.gz"
+                  class="block w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3.5 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-sky-600 file:text-white hover:file:bg-sky-700 file:cursor-pointer bg-white rounded-xl border border-slate-200 p-1.5"
+                />
+                <p class="text-[11px] text-slate-500">첫 번째 열은 유전자 이름(Gene), 첫 번째 행은 세포 바코드(Cell ID) 형식의 일반 표 파일입니다.</p>
+              </div>
+            </div>
+
+            <div id="g1MetaInfo" class="mt-4 pt-3 border-t border-sky-200/70 text-xs text-slate-600">
+              파일을 선택하거나 데모 데이터를 불러오세요.
+            </div>
+          </div>
+
+          <!-- Group 2: Treatment -->
+          <div class="rounded-2xl border-2 border-dashed border-orange-200 bg-orange-50/40 p-5 flex flex-col justify-between transition hover:border-orange-400">
+            <div>
+              <div class="flex items-center justify-between mb-3">
+                <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
+                  <span class="text-lg">🟠</span>
+                  <span>실험군 (Group 2: Treatment/Disease)</span>
+                </h3>
+                <span id="g2StatusBadge" class="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-slate-200 text-slate-600">
+                  대기 중
+                </span>
+              </div>
+
+              <!-- Archive Mode Input -->
+              <div id="g2ArchiveBox" class="space-y-2">
+                <label class="block text-xs font-medium text-slate-600">
+                  실험군 <code class="px-1.5 py-0.5 bg-white rounded border border-slate-200 text-slate-800">counts.tar.gz</code> 또는 <code class="px-1.5 py-0.5 bg-white rounded border border-slate-200 text-slate-800">.tgz</code> 업로드
+                </label>
+                <input
+                  type="file"
+                  id="g2ArchiveInput"
+                  accept=".gz,.tgz,.tar"
+                  class="block w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3.5 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-orange-600 file:text-white hover:file:bg-orange-700 file:cursor-pointer bg-white rounded-xl border border-slate-200 p-1.5"
+                />
+              </div>
+
+              <!-- Split 3 Files Input -->
+              <div id="g2SplitBox" class="hidden space-y-2.5">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">1) 행렬 파일 (matrix.mtx 또는 .mtx.gz)</label>
+                  <input type="file" id="g2MtxInput" accept=".mtx,.gz" class="block w-full text-xs text-slate-600 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-orange-600 file:text-white bg-white rounded-lg border border-slate-200 p-1" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">2) 유전자 파일 (genes.tsv / features.tsv)</label>
+                  <input type="file" id="g2GenesInput" accept=".tsv,.txt,.gz" class="block w-full text-xs text-slate-600 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-orange-600 file:text-white bg-white rounded-lg border border-slate-200 p-1" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">3) 바코드 파일 (barcodes.tsv)</label>
+                  <input type="file" id="g2BarcodesInput" accept=".tsv,.txt,.gz" class="block w-full text-xs text-slate-600 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-orange-600 file:text-white bg-white rounded-lg border border-slate-200 p-1" />
+                </div>
+              </div>
+
+              <!-- Single CSV / TSV Expression Matrix Table Input -->
+              <div id="g2TableBox" class="hidden space-y-2">
+                <label class="block text-xs font-medium text-slate-600">
+                  실험군 발현 행렬 표 (<code class="px-1.5 py-0.5 bg-white rounded border border-slate-200 text-slate-800">.csv</code>, <code class="px-1.5 py-0.5 bg-white rounded border border-slate-200 text-slate-800">.tsv</code>, <code class="px-1.5 py-0.5 bg-white rounded border border-slate-200 text-slate-800">.txt</code> — 행: 유전자, 열: 세포)
+                </label>
+                <input
+                  type="file"
+                  id="g2TableInput"
+                  accept=".csv,.tsv,.txt,.gz"
+                  class="block w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3.5 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-orange-600 file:text-white hover:file:bg-orange-700 file:cursor-pointer bg-white rounded-xl border border-slate-200 p-1.5"
+                />
+                <p class="text-[11px] text-slate-500">첫 번째 열은 유전자 이름(Gene), 첫 번째 행은 세포 바코드(Cell ID) 형식의 일반 표 파일입니다.</p>
+              </div>
+            </div>
+
+            <div id="g2MetaInfo" class="mt-4 pt-3 border-t border-orange-200/70 text-xs text-slate-600">
+              파일을 선택하거나 데모 데이터를 불러오세요.
+            </div>
+          </div>
+        </div>
+
+        <!-- Detailed File Format Error Box -->
+        <div id="parseErrorBox" class="hidden rounded-xl bg-rose-50 border border-rose-200 p-4 text-sm text-rose-900">
+          <div class="font-bold flex items-center gap-2">
+            <span>⚠️ 데이터 파싱 오류 안내</span>
+          </div>
+          <p id="parseErrorText" class="mt-1 text-xs sm:text-sm text-rose-800 whitespace-pre-line"></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         STEP 2: Cell Type & Marker Gene Selection
+    ====================================================================== -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="px-6 py-4 bg-slate-50 border-b border-slate-200 flex items-center gap-2.5">
+        <span class="w-7 h-7 rounded-lg bg-slate-900 text-white text-sm font-bold flex items-center justify-center">2</span>
+        <h2 class="text-lg font-bold text-slate-900">2단계: 분석할 세포 유형 선택 (4개 이상 자유 선택 및 직접 추가)</h2>
+      </div>
+
+      <div class="p-6 space-y-6">
+        <!-- Preset Dropdown & Quick Select Controls -->
+        <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
+          <div class="flex-grow max-w-xl">
+            <label for="presetSelect" class="block text-sm font-bold text-slate-700 mb-1.5">
+              질병 / 조직 연구 분야 선택
+            </label>
+            <select
+              id="presetSelect"
+              class="w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500"
+            ></select>
+          </div>
+          <div class="flex items-center gap-2">
+            <button
+              type="button"
+              id="btnSelectAllCells"
+              class="px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition cursor-pointer"
+            >
+              전체 선택
+            </button>
+            <button
+              type="button"
+              id="btnDeselectAllCells"
+              class="px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition cursor-pointer"
+            >
+              전체 해제
+            </button>
+          </div>
+        </div>
+
+        <!-- 4-Column Checkbox Grid -->
+        <div>
+          <div class="flex items-center justify-between mb-2.5">
+            <p class="text-sm font-medium text-slate-600">
+              보고 싶은 세포 유형을 모두 체크하세요 (기본 전체 선택됨):
+            </p>
+            <span id="selectedCountBadge" class="text-xs font-bold text-teal-700 bg-teal-50 border border-teal-200 px-2.5 py-1 rounded-full">
+              8개 선택됨
+            </span>
+          </div>
+          <div id="cellCheckboxGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"></div>
+        </div>
+
+        <!-- Collapsible: Add Custom Cell Type -->
+        <details class="group rounded-xl border border-slate-200 bg-slate-50/70">
+          <summary class="px-4 py-3 text-sm font-bold text-slate-800 cursor-pointer select-none flex items-center justify-between list-none">
+            <span>➕ 목록에 없는 새로운 세포 유형 직접 추가하기 (예: 심근세포, 줄기세포 등)</span>
+            <span class="text-slate-400 group-open:rotate-180 transition-transform">▼</span>
+          </summary>
+          <div class="px-4 pb-4 pt-2 border-t border-slate-200/80 space-y-3">
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+              <div class="md:col-span-5">
+                <label class="block text-xs font-semibold text-slate-700 mb-1">새 세포 유형 이름</label>
+                <input
+                  type="text"
+                  id="customCellName"
+                  placeholder="예: Fibroblast (섬유아세포)"
+                  class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
+                />
+              </div>
+              <div class="md:col-span-5">
+                <label class="block text-xs font-semibold text-slate-700 mb-1">마커 유전자 이름 (쉼표로 구분)</label>
+                <input
+                  type="text"
+                  id="customMarkerGenes"
+                  placeholder="예: Col1a1, Dcn"
+                  class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
+                />
+              </div>
+              <div class="md:col-span-2">
+                <button
+                  type="button"
+                  id="btnAddCustomCell"
+                  class="w-full py-2 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold transition cursor-pointer"
+                >
+                  추가하기
+                </button>
+              </div>
+            </div>
+            <div id="customCellList" class="flex flex-wrap gap-2"></div>
+          </div>
+        </details>
+
+        <!-- Collapsible: Advanced QC & Normalization Parameters -->
+        <details class="group rounded-xl border border-slate-200 bg-slate-50/70">
+          <summary class="px-4 py-3 text-sm font-bold text-slate-800 cursor-pointer select-none flex items-center justify-between list-none">
+            <span>⚙️ 고급 분석 파라미터 설정 (QC 및 정규화 임계값)</span>
+            <span class="text-slate-400 group-open:rotate-180 transition-transform">▼</span>
+          </summary>
+          <div class="px-4 pb-4 pt-3 border-t border-slate-200/80 grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label for="minGenesInput" class="block text-xs font-semibold text-slate-700 mb-1">
+                최소 발현 유전자 수 (QC 기준, 기본값: 200)
+              </label>
+              <input
+                type="number"
+                id="minGenesInput"
+                min="1"
+                max="5000"
+                value="200"
+                class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-teal-500"
+              />
+              <p class="text-[11px] text-slate-500 mt-1">발현 유전자 수가 이 값 미만인 저품질 세포를 제외합니다.</p>
+            </div>
+            <div>
+              <label for="cp10kThreshInput" class="block text-xs font-semibold text-slate-700 mb-1">
+                세포 유형 판별 최소 CP10K 기준값 (기본값: 50.0)
+              </label>
+              <input
+                type="number"
+                id="cp10kThreshInput"
+                min="0"
+                max="5000"
+                step="1"
+                value="50.0"
+                class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-teal-500"
+              />
+              <p class="text-[11px] text-slate-500 mt-1">최고 마커 CP10K 합산 점수가 기준 미만이면 Other / Unclassified로 분류합니다.</p>
+            </div>
+          </div>
+        </details>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         STEP 3: Analysis Execution & Results
+    ====================================================================== -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="px-6 py-4 bg-slate-50 border-b border-slate-200 flex items-center gap-2.5">
+        <span class="w-7 h-7 rounded-lg bg-slate-900 text-white text-sm font-bold flex items-center justify-center">3</span>
+        <h2 class="text-lg font-bold text-slate-900">3단계: 분석 실행 및 결과 다운로드</h2>
+      </div>
+
+      <div class="p-6 space-y-6">
+        <!-- Primary Run Button -->
+        <div class="flex flex-col sm:flex-row sm:items-center gap-4">
+          <button
+            type="button"
+            id="btnRunAnalysis"
+            class="inline-flex items-center justify-center gap-2.5 px-6 py-3.5 rounded-xl bg-gradient-to-r from-teal-600 to-cyan-600 hover:from-teal-500 hover:to-cyan-500 active:scale-[0.99] text-white font-bold text-base shadow-md transition cursor-pointer"
+          >
+            <span>🚀</span>
+            <span>세포 유형 자동 분류 및 두 그룹 비교 실행</span>
+          </button>
+          <span id="runStatusText" class="text-xs sm:text-sm text-slate-500">
+            데이터 입력 후 버튼을 클릭하면 즉시 분류 및 그룹 비교 결과가 생성됩니다.
+          </span>
+        </div>
+
+        <!-- Results Container (Hidden until run) -->
+        <div id="resultsSection" class="hidden space-y-8 pt-2">
+          <!-- Success Banner -->
+          <div id="successBanner" class="rounded-xl bg-emerald-50 border border-emerald-200 px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-emerald-950">
+            <div class="flex items-center gap-2.5 font-bold text-sm sm:text-base">
+              <span class="text-lg">✅</span>
+              <span id="successBannerText">분석 완료!</span>
+            </div>
+            <span id="matchedGenesSummary" class="text-xs text-emerald-800 font-medium"></span>
+          </div>
+
+          <!-- 1) Summary Table -->
+          <div class="space-y-3">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+              <h3 class="text-base sm:text-lg font-bold text-slate-900">
+                📊 [요약표] 그룹별 세포 유형 비율(%) 및 마커 발현량(CP10K) 비교
+              </h3>
+              <span class="text-xs text-slate-500">단위: 세포 수(개), 비율(%), 분류된 세포 내 마커 평균 CP10K</span>
+            </div>
+
+            <div class="overflow-x-auto rounded-xl border border-slate-200 custom-scrollbar">
+              <table class="min-w-full divide-y divide-slate-200 text-sm">
+                <thead class="bg-slate-100 text-slate-700 font-bold text-xs uppercase tracking-wider">
+                  <tr>
+                    <th scope="col" class="px-4 py-3 text-left">세포_유형 (Cell_Type)</th>
+                    <th scope="col" class="px-4 py-3 text-right text-sky-800">G1_세포수</th>
+                    <th scope="col" class="px-4 py-3 text-right text-sky-800">G1_비율(%)</th>
+                    <th scope="col" class="px-4 py-3 text-right text-orange-800">G2_세포수</th>
+                    <th scope="col" class="px-4 py-3 text-right text-orange-800">G2_비율(%)</th>
+                    <th scope="col" class="px-4 py-3 text-right text-sky-800">G1_해당세포_마커평균CP10K</th>
+                    <th scope="col" class="px-4 py-3 text-right text-orange-800">G2_해당세포_마커평균CP10K</th>
+                  </tr>
+                </thead>
+                <tbody id="summaryTableBody" class="divide-y divide-slate-100 bg-white"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- 2) Side-by-Side Comparison Bar Charts -->
+          <div class="space-y-3">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <h3 class="text-base sm:text-lg font-bold text-slate-900">
+                📈 [시각화] 세포 구성 비율 및 마커 발현량 비교 그래프
+              </h3>
+              <div class="flex items-center gap-4 text-xs font-semibold">
+                <span class="inline-flex items-center gap-1.5">
+                  <span class="w-3 h-3 rounded-sm inline-block" style="background-color:#4C72B0;"></span>
+                  G1 (Control)
+                </span>
+                <span class="inline-flex items-center gap-1.5">
+                  <span class="w-3 h-3 rounded-sm inline-block" style="background-color:#DD8452;"></span>
+                  G2 (Treatment)
+                </span>
+              </div>
+            </div>
+
+            <div class="rounded-2xl border border-slate-200 bg-white p-4 sm:p-6 shadow-inner">
+              <div class="w-full overflow-x-auto">
+                <canvas id="comparisonCanvas" class="w-full h-auto block mx-auto rounded-lg"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <!-- 3) Download Buttons -->
+          <div class="space-y-3 pt-2 border-t border-slate-200">
+            <h3 class="text-base sm:text-lg font-bold text-slate-900">
+              💾 결과 파일 다운로드
+            </h3>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <button
+                type="button"
+                id="btnDownloadSummaryCsv"
+                class="flex items-center justify-center gap-2 px-4 py-3 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 active:bg-slate-100 text-slate-800 font-bold text-sm shadow-sm transition cursor-pointer"
+              >
+                <span>📥</span>
+                <span>1. 요약 비교표 CSV 다운로드</span>
+              </button>
+              <button
+                type="button"
+                id="btnDownloadAllCellsCsv"
+                class="flex items-center justify-center gap-2 px-4 py-3 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 active:bg-slate-100 text-slate-800 font-bold text-sm shadow-sm transition cursor-pointer"
+              >
+                <span>📥</span>
+                <span>2. 전체 개별 세포 분류 명단 CSV 다운로드</span>
+              </button>
+              <button
+                type="button"
+                id="btnDownloadChartPng"
+                class="flex items-center justify-center gap-2 px-4 py-3 rounded-xl border border-teal-600 bg-teal-600 hover:bg-teal-700 active:bg-teal-800 text-white font-bold text-sm shadow-sm transition cursor-pointer"
+              >
+                <span>🖼️</span>
+                <span>3. 비교 막대그래프 PNG 다운로드</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Footer -->
+  <footer class="bg-white border-t border-slate-200 py-5 mt-12">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+      <span>CellScope — 마커 유전자 기반 단일세포 유형 분류 및 그룹 비교 플랫폼</span>
+      <span>QC (min_genes) · CP10K Normalization · Multi-Marker Cell Classification</span>
+    </div>
+  </footer>
+
+  <!-- =======================================================================
+       Application Logic (In-browser Tar/Gzip, Matrix Market Parser, Analysis, High-DPI Canvas)
+  ======================================================================== -->
+  <script>
+    // =========================================================================
+    // 1. Preset Cell Types & Marker Genes Database
+    // =========================================================================
+    const CELL_MARKER_PRESETS = {
+      "췌장 / 당뇨병 모델 (Pancreas & Diabetes)": {
+        "Beta_cell (베타세포)": ["Ins1", "Ins2"],
+        "Alpha_cell (알파세포)": ["Gcg"],
+        "Delta_cell (델타세포)": ["Sst"],
+        "PP_cell (감마/PP세포)": ["Ppy"],
+        "Acinar_cell (외분비 샘포세포)": ["Amy2a", "Prss2"],
+        "Ductal_cell (췌관세포)": ["Krt19", "Sox9"],
+        "Endothelial_cell (혈관내피세포)": ["Pecam1", "Cdh5"],
+        "Macrophage (대식세포)": ["Adgre1", "Lyz2"]
+      },
+      "면역계 / 종양 미세환경 (Immune & Cancer)": {
+        "CD8_T_cell (세포독성 T세포)": ["Cd8a", "Cd8b1"],
+        "CD4_T_cell (도움 T세포)": ["Cd4"],
+        "Treg_cell (조절 T세포)": ["Foxp3", "Il2ra"],
+        "B_cell (B세포)": ["Cd79a", "Ms4a1"],
+        "NK_cell (자연살해세포)": ["Nkg7", "Klrb1c"],
+        "Macrophage (대식세포)": ["Adgre1", "Cd68"],
+        "Dendritic_cell (수지상세포)": ["Itgax", "H2-Ab1"],
+        "Neutrophil (호중구)": ["S100a8", "S100a9"]
+      },
+      "뇌 / 신경퇴행성 질환 (Brain & Neuro)": {
+        "Excitatory_Neuron (흥분성 신경세포)": ["Slc17a7", "Camk2a"],
+        "Inhibitory_Neuron (억제성 신경세포)": ["Gad1", "Gad2"],
+        "Dopaminergic_Neuron (도파민 신경세포)": ["Th", "Slc6a3"],
+        "Astrocyte (성상교세포)": ["Gfap", "Aqp4"],
+        "Microglia (미세아교세포)": ["Cx3cr1", "P2ry12"],
+        "Oligodendrocyte (희소돌기아교세포)": ["Mbp", "Plp1"],
+        "OPC (희소돌기아교 전구세포)": ["Pdgfra", "Cspg4"]
+      }
+    };
+
+    // =========================================================================
+    // 2. Application State
+    // =========================================================================
+    const state = {
+      uploadMode: 'archive', // 'archive' | 'split'
+      g1Dataset: null, // { numGenes, numCells, geneSymbols, barcodes, colPtr, rowIdx, values, sourceLabel }
+      g2Dataset: null,
+      customCells: {}, // { cellTypeName: [markers...] }
+      checkedMap: {},  // { cellTypeName: boolean }
+      lastResults: null // { summaryRows, allCells, targetTypes }
+    };
+
+    // =========================================================================
+    // 3. UI Helpers (Toast & Error Reporting)
+    // =========================================================================
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const toast = document.createElement('div');
+      const styles = {
+        info: 'bg-slate-900 text-white border-slate-700',
+        success: 'bg-emerald-700 text-white border-emerald-500',
+        warning: 'bg-amber-600 text-white border-amber-400',
+        error: 'bg-rose-700 text-white border-rose-500'
+      };
+      toast.className = `pointer-events-auto rounded-xl border px-4 py-3 text-xs sm:text-sm font-semibold shadow-lg transition-all duration-300 ${styles[type] || styles.info}`;
+      toast.textContent = message;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(8px)';
+        setTimeout(() => toast.remove(), 300);
+      }, 3600);
+    }
+
+    function showParseError(msg) {
+      const box = document.getElementById('parseErrorBox');
+      const text = document.getElementById('parseErrorText');
+      if (!msg) {
+        box.classList.add('hidden');
+        text.textContent = '';
+        return;
+      }
+      text.textContent = msg;
+      box.classList.remove('hidden');
+    }
+
+    // =========================================================================
+    // 4. Compression & Tar / Matrix Market Parsers
+    // =========================================================================
+    function isGzipBytes(u8) {
+      return u8 && u8.length >= 2 && u8[0] === 0x1f && u8[1] === 0x8b;
+    }
+
+    function maybeGunzip(u8) {
+      if (isGzipBytes(u8)) {
+        if (typeof fflate === 'undefined') {
+          throw new Error('압축 해제 라이브러리(fflate)가 로드되지 않았습니다. 인터넷 연결을 확인해 주세요.');
+        }
+        return fflate.gunzipSync(u8);
+      }
+      return u8;
+    }
+
+    /**
+     * POSIX USTAR / PAX TAR archive extractor in browser
+     * Returns Map<filename, Uint8Array>
+     */
+    function extractTar(tarBytes) {
+      const files = new Map();
+      const decoder = new TextDecoder('utf-8');
+      let offset = 0;
+      const total = tarBytes.length;
+
+      while (offset + 512 <= total) {
+        // Check for empty 512-byte EOF block
+        let isZeroBlock = true;
+        for (let i = 0; i < 512; i++) {
+          if (tarBytes[offset + i] !== 0) {
+            isZeroBlock = false;
+            break;
+          }
+        }
+        if (isZeroBlock) break;
+
+        const nameRaw = decoder.decode(tarBytes.subarray(offset, offset + 100)).replace(/\0.*$/, '').trim();
+        const sizeOctal = decoder.decode(tarBytes.subarray(offset + 124, offset + 136)).replace(/\0.*$/, '').trim();
+        const typeFlag = String.fromCharCode(tarBytes[offset + 156]);
+        const prefixRaw = decoder.decode(tarBytes.subarray(offset + 345, offset + 500)).replace(/\0.*$/, '').trim();
+
+        const fileSize = parseInt(sizeOctal, 8) || 0;
+        const fullName = prefixRaw ? `${prefixRaw}/${nameRaw}` : nameRaw;
+        const baseName = fullName.split('/').pop();
+
+        offset += 512;
+
+        if ((typeFlag === '0' || typeFlag === '\0' || typeFlag === '') && baseName && !baseName.startsWith('._')) {
+          const content = tarBytes.slice(offset, offset + fileSize);
+          files.set(fullName, content);
+        }
+
+        const paddedSize = Math.ceil(fileSize / 512) * 512;
+        offset += paddedSize;
+      }
+      return files;
+    }
+
+    /**
+     * Parse Matrix Market (.mtx) text into CSC (Compressed Sparse Column) format
+     * so per-cell and per-gene slicing matches scipy.io.mmread(...).tocsc()
+     */
+    function parseMatrixMarketToCSC(mtxText, fileName = 'matrix.mtx') {
+      const lines = mtxText.split(/\r?\n/);
+      let firstNonEmpty = '';
+      let lineIdx = 0;
+
+      while (lineIdx < lines.length) {
+        const trimmed = lines[lineIdx].trim();
+        if (trimmed.length > 0) {
+          firstNonEmpty = trimmed;
+          break;
+        }
+        lineIdx++;
+      }
+
+      if (!firstNonEmpty.startsWith('%%MatrixMarket')) {
+        const preview = firstNonEmpty.slice(0, 90) || '(빈 파일)';
+        throw new Error(
+          `[${fileName}] 첫 줄이 Matrix Market 표준 헤더(%%MatrixMarket)로 시작하지 않습니다.\n` +
+          `감지된 첫 줄: "${preview}"\n` +
+          `※ HTML 에러 페이지가 잘못 다운로드되었거나, 일반 TSV/CSV 행렬 파일인지 확인해 주세요. (데모 데이터 버튼으로 즉시 테스트 가능)`
+        );
+      }
+
+      const headerTokens = firstNonEmpty.toLowerCase().split(/\s+/);
+      const isCoordinate = headerTokens.includes('coordinate');
+      const isArray = headerTokens.includes('array');
+      const isPattern = headerTokens.includes('pattern');
+      const isSymmetric = headerTokens.includes('symmetric');
+
+      // Skip all comment lines starting with '%'
+      while (lineIdx < lines.length) {
+        const trimmed = lines[lineIdx].trim();
+        if (trimmed.length > 0 && !trimmed.startsWith('%')) {
+          break;
+        }
+        lineIdx++;
+      }
+
+      if (lineIdx >= lines.length) {
+        throw new Error(`[${fileName}] 행렬 크기(행, 열, 비영원소 수) 메타데이터 줄을 찾을 수 없습니다.`);
+      }
+
+      const dimParts = lines[lineIdx].trim().split(/\s+/);
+      lineIdx++;
+
+      if (isCoordinate) {
+        if (dimParts.length < 3) {
+          throw new Error(`[${fileName}] Coordinate 행렬 차원 정보가 올바르지 않습니다: "${dimParts.join(' ')}"`);
+        }
+        const numRows = parseInt(dimParts[0], 10);
+        const numCols = parseInt(dimParts[1], 10);
+        const nnzDeclared = parseInt(dimParts[2], 10);
+
+        // First pass: count non-zeros per column
+        const colCounts = new Int32Array(numCols);
+        const rawRows = [];
+        const rawCols = [];
+        const rawVals = [];
+
+        for (let i = lineIdx; i < lines.length; i++) {
+          const line = lines[i].trim();
+          if (!line || line.startsWith('%')) continue;
+          const parts = line.split(/\s+/);
+          if (parts.length < 2) continue;
+
+          const r = parseInt(parts[0], 10) - 1;
+          const c = parseInt(parts[1], 10) - 1;
+          const v = isPattern ? 1.0 : parseFloat(parts[2]);
+
+          if (r >= 0 && r < numRows && c >= 0 && c < numCols && !Number.isNaN(v) && v !== 0) {
+            rawRows.push(r);
+            rawCols.push(c);
+            rawVals.push(v);
+            colCounts[c]++;
+
+            if (isSymmetric && r !== c) {
+              rawRows.push(c);
+              rawCols.push(r);
+              rawVals.push(v);
+              colCounts[r]++;
+            }
+          }
+        }
+
+        const totalEntries = rawRows.length;
+        const colPtr = new Int32Array(numCols + 1);
+        for (let c = 0; c < numCols; c++) {
+          colPtr[c + 1] = colPtr[c] + colCounts[c];
+        }
+
+        const rowIdx = new Int32Array(totalEntries);
+        const values = new Float32Array(totalEntries);
+        const writeCursor = new Int32Array(colPtr);
+
+        for (let k = 0; k < totalEntries; k++) {
+          const c = rawCols[k];
+          const dest = writeCursor[c]++;
+          rowIdx[dest] = rawRows[k];
+          values[dest] = rawVals[k];
+        }
+
+        return { numGenes: numRows, numCells: numCols, colPtr, rowIdx, values };
+      } else if (isArray) {
+        const numRows = parseInt(dimParts[0], 10);
+        const numCols = parseInt(dimParts[1], 10);
+        const rawRows = [];
+        const rawCols = [];
+        const rawVals = [];
+        const colCounts = new Int32Array(numCols);
+        let idx = 0;
+
+        for (let i = lineIdx; i < lines.length; i++) {
+          const line = lines[i].trim();
+          if (!line || line.startsWith('%')) continue;
+          const v = parseFloat(line);
+          const c = Math.floor(idx / numRows);
+          const r = idx % numRows;
+          idx++;
+          if (c < numCols && !Number.isNaN(v) && v !== 0) {
+            rawRows.push(r);
+            rawCols.push(c);
+            rawVals.push(v);
+            colCounts[c]++;
+          }
+        }
+
+        const colPtr = new Int32Array(numCols + 1);
+        for (let c = 0; c < numCols; c++) colPtr[c + 1] = colPtr[c] + colCounts[c];
+        const rowIdx = new Int32Array(rawRows.length);
+        const values = new Float32Array(rawRows.length);
+        const writeCursor = new Int32Array(colPtr);
+        for (let k = 0; k < rawRows.length; k++) {
+          const dest = writeCursor[rawCols[k]]++;
+          rowIdx[dest] = rawRows[k];
+          values[dest] = rawVals[k];
+        }
+        return { numGenes: numRows, numCells: numCols, colPtr, rowIdx, values };
+      }
+
+      throw new Error(`[${fileName}] 지원하지 않는 Matrix Market 형식입니다: ${firstNonEmpty}`);
+    }
+
+    function parseGenesTsv(text) {
+      const lines = text.split(/\r?\n/).filter(l => l.trim().length > 0);
+      return lines.map(line => {
+        const cols = line.split('\t');
+        return (cols.length > 1 && cols[1].trim()) ? cols[1].trim() : cols[0].trim();
+      });
+    }
+
+    function parseBarcodesTsv(text) {
+      return text
+        .split(/\r?\n/)
+        .map(l => l.trim())
+        .filter(l => l.length > 0)
+        .map(l => l.split('\t')[0].trim());
+    }
+
+    /**
+     * Load 10x dataset from .tar.gz / .tgz File object
+     */
+    async function load10xFromArchiveFile(file) {
+      const buf = new Uint8Array(await file.arrayBuffer());
+      const tarBytes = maybeGunzip(buf);
+      const extracted = extractTar(tarBytes);
+
+      if (extracted.size === 0) {
+        // Fallback: maybe user uploaded a single .mtx.gz directly instead of .tar.gz
+        throw new Error(
+          `[${file.name}] 내부에서 TAR 아카이브 구조를 찾지 못했습니다.\n` +
+          `개별 .mtx.gz / .tsv.gz 파일을 올리시려면 상단의 '② 개별 3개 파일 선택' 모드를 이용해 주세요.`
+        );
+      }
+
+      const entries = Array.from(extracted.entries()).map(([path, bytes]) => ({
+        path,
+        base: path.split('/').pop(),
+        bytes
+      }));
+
+      // Prefer files with 'matrix' in name and .mtx or .mtx.gz extension
+      const mtxCandidates = entries.filter(e => /\.mtx(\.gz)?$/i.test(e.base));
+      mtxCandidates.sort((a, b) => {
+        const aPref = a.base.toLowerCase().includes('matrix') ? 0 : 1;
+        const bPref = b.base.toLowerCase().includes('matrix') ? 0 : 1;
+        return aPref - bPref;
+      });
+
+      const geneCandidates = entries.filter(e => /(genes|features).*\.tsv(\.gz)?$/i.test(e.base));
+      const bcCandidates = entries.filter(e => /barcodes.*\.tsv(\.gz)?$/i.test(e.base));
+
+      if (mtxCandidates.length === 0 || geneCandidates.length === 0 || bcCandidates.length === 0) {
+        const foundList = entries.map(e => e.base).slice(0, 10).join(', ') || '없음';
+        throw new Error(
+          `[${file.name}] 압축 파일 내부에서 필수 10x 파일(matrix.mtx, genes/features.tsv, barcodes.tsv)을 모두 찾지 못했습니다.\n` +
+          `발견된 파일 목록: ${foundList}`
+        );
+      }
+
+      const decoder = new TextDecoder('utf-8');
+      const mtxText = decoder.decode(maybeGunzip(mtxCandidates[0].bytes));
+      const genesText = decoder.decode(maybeGunzip(geneCandidates[0].bytes));
+      const bcText = decoder.decode(maybeGunzip(bcCandidates[0].bytes));
+
+      const csc = parseMatrixMarketToCSC(mtxText, mtxCandidates[0].base);
+      const geneSymbols = parseGenesTsv(genesText);
+      const barcodes = parseBarcodesTsv(bcText);
+
+      if (csc.numGenes !== geneSymbols.length || csc.numCells !== barcodes.length) {
+        throw new Error(
+          `행렬 차원 불일치: matrix(${csc.numGenes}x${csc.numCells}) vs genes(${geneSymbols.length}), barcodes(${barcodes.length})`
+        );
+      }
+
+      return {
+        ...csc,
+        geneSymbols,
+        barcodes,
+        sourceLabel: file.name
+      };
+    }
+
+    /**
+     * Load 10x dataset from 3 separate File objects (mtx, genes, barcodes)
+     */
+    async function load10xFromThreeFiles(mtxFile, genesFile, bcFile) {
+      const decoder = new TextDecoder('utf-8');
+      const mtxBytes = maybeGunzip(new Uint8Array(await mtxFile.arrayBuffer()));
+      const genesBytes = maybeGunzip(new Uint8Array(await genesFile.arrayBuffer()));
+      const bcBytes = maybeGunzip(new Uint8Array(await bcFile.arrayBuffer()));
+
+      const csc = parseMatrixMarketToCSC(decoder.decode(mtxBytes), mtxFile.name);
+      const geneSymbols = parseGenesTsv(decoder.decode(genesBytes));
+      const barcodes = parseBarcodesTsv(decoder.decode(bcBytes));
+
+      if (csc.numGenes !== geneSymbols.length || csc.numCells !== barcodes.length) {
+        throw new Error(
+          `행렬 차원 불일치: matrix(${csc.numGenes}x${csc.numCells}) vs genes(${geneSymbols.length}), barcodes(${barcodes.length})`
+        );
+      }
+
+      return {
+        ...csc,
+        geneSymbols,
+        barcodes,
+        sourceLabel: `${mtxFile.name} 외 2개`
+      };
+    }
+
+
+    /**
+     * Load expression matrix from a single CSV / TSV / TXT file (or .csv.gz / .tsv.gz)
+     * Format: First column = Gene symbol, Header row = Cell barcodes
+     */
+    async function load10xFromMatrixTableFile(file) {
+      const decoder = new TextDecoder('utf-8');
+      const rawBytes = maybeGunzip(new Uint8Array(await file.arrayBuffer()));
+      const text = decoder.decode(rawBytes);
+      const lines = text.split(/\r?\n/).filter(l => l.trim().length > 0);
+
+      if (lines.length < 2) {
+        throw new Error(`[${file.name}] 데이터 행이 부족합니다. 첫 행은 세포 바코드, 이후 행은 유전자별 발현량이어야 합니다.`);
+      }
+
+      // Detect delimiter (tab vs comma)
+      const firstLine = lines[0];
+      const tabCount = (firstLine.match(/\t/g) || []).length;
+      const commaCount = (firstLine.match(/,/g) || []).length;
+      const delim = tabCount >= commaCount ? '\t' : ',';
+
+      function splitRow(line) {
+        return line.split(delim).map(s => s.trim().replace(/^"|"$/g, ''));
+      }
+
+      const headerCols = splitRow(lines[0]);
+      if (headerCols.length < 2) {
+        throw new Error(`[${file.name}] 열 구분자(쉼표 또는 탭)로 나뉜 세포 열을 찾을 수 없습니다.`);
+      }
+
+      const barcodes = headerCols.slice(1);
+      const numCells = barcodes.length;
+      const geneSymbols = [];
+      const colCounts = new Int32Array(numCells);
+      const rawRows = [];
+      const rawCols = [];
+      const rawVals = [];
+
+      for (let i = 1; i < lines.length; i++) {
+        const cols = splitRow(lines[i]);
+        if (cols.length < 2) continue;
+        const geneName = cols[0];
+        if (!geneName) continue;
+
+        const r = geneSymbols.length;
+        geneSymbols.push(geneName);
+
+        const maxCol = Math.min(cols.length - 1, numCells);
+        for (let c = 0; c < maxCol; c++) {
+          const val = parseFloat(cols[c + 1]);
+          if (!Number.isNaN(val) && val > 0) {
+            rawRows.push(r);
+            rawCols.push(c);
+            rawVals.push(val);
+            colCounts[c]++;
+          }
+        }
+      }
+
+      const numGenes = geneSymbols.length;
+      if (numGenes === 0 || numCells === 0) {
+        throw new Error(`[${file.name}] 유효한 유전자 또는 세포 열이 없습니다.`);
+      }
+
+      const colPtr = new Int32Array(numCells + 1);
+      for (let c = 0; c < numCells; c++) {
+        colPtr[c + 1] = colPtr[c] + colCounts[c];
+      }
+      const rowIdx = new Int32Array(rawRows.length);
+      const values = new Float32Array(rawRows.length);
+      const writeCursor = new Int32Array(colPtr);
+
+      for (let k = 0; k < rawRows.length; k++) {
+        const c = rawCols[k];
+        const dest = writeCursor[c]++;
+        rowIdx[dest] = rawRows[k];
+        values[dest] = rawVals[k];
+      }
+
+      return {
+        numGenes,
+        numCells,
+        geneSymbols,
+        barcodes,
+        colPtr,
+        rowIdx,
+        values,
+        sourceLabel: `${file.name} (단일 표 행렬)`
+      };
+    }
+
+    // =========================================================================
+    // 5. Built-in Realistic Pancreas & Diabetes Demo Dataset Generator
+    // =========================================================================
+    function createSeededRng(seed) {
+      let s = seed >>> 0;
+      return function () {
+        s = (s * 1664525 + 1013904223) >>> 0;
+        return s / 4294967296;
+      };
+    }
+
+    function generateDemoPancreasDatasets() {
+      const rng = createSeededRng(20261202);
+
+      // Gene panel including all preset markers + 260 background housekeeping genes so QC (min_genes >= 200) passes cleanly
+      const markerGenes = [
+        "Ins1", "Ins2", "Gcg", "Sst", "Ppy",
+        "Amy2a", "Prss2", "Krt19", "Sox9", "Pecam1", "Cdh5", "Adgre1", "Lyz2",
+        "Cd8a", "Cd8b1", "Cd4", "Foxp3", "Il2ra", "Cd79a", "Ms4a1", "Nkg7", "Klrb1c", "Cd68", "Itgax", "H2-Ab1", "S100a8", "S100a9",
+        "Slc17a7", "Camk2a", "Gad1", "Gad2", "Th", "Slc6a3", "Gfap", "Aqp4", "Cx3cr1", "P2ry12", "Mbp", "Plp1", "Pdgfra", "Cspg4",
+        "Col1a1", "Dcn"
+      ];
+      const bgGenes = Array.from({ length: 260 }, (_, i) => `Rpl_Hkg_${i + 1}`);
+      const geneSymbols = [...markerGenes, ...bgGenes];
+      const geneIndex = new Map(geneSymbols.map((g, idx) => [g, idx]));
+      const numGenes = geneSymbols.length;
+
+      function buildGroupSparse(numCells, prefix, proportions, markerProfiles) {
+        const barcodes = Array.from({ length: numCells }, (_, i) => `${prefix}_CELL_${String(i + 1).padStart(4, '0')}-1`);
+        const colCounts = new Int32Array(numCells);
+        const rawRows = [];
+        const rawCols = [];
+        const rawVals = [];
+
+        // Cumulative distribution for cell types
+        const cumProbs = [];
+        let acc = 0;
+        for (const item of proportions) {
+          acc += item.prob;
+          cumProbs.push({ type: item.type, cum: acc });
+        }
+
+        for (let c = 0; c < numCells; c++) {
+          const u = rng();
+          let cellType = cumProbs[cumProbs.length - 1].type;
+          for (const item of cumProbs) {
+            if (u <= item.cum) {
+              cellType = item.type;
+              break;
+            }
+          }
+
+          // Express ~215 background genes (1~4 UMI each) so detected_genes > 200
+          const bgStart = markerGenes.length;
+          for (let g = bgStart; g < numGenes; g++) {
+            if (rng() < 0.84) {
+              const val = 1 + Math.floor(rng() * 4);
+              rawRows.push(g);
+              rawCols.push(c);
+              rawVals.push(val);
+              colCounts[c]++;
+            }
+          }
+
+          // Express specific lineage markers according to target CP10K profile
+          const profile = markerProfiles[cellType];
+          if (profile) {
+            for (const [geneName, meanUmi] of Object.entries(profile)) {
+              const gIdx = geneIndex.get(geneName);
+              if (gIdx !== undefined) {
+                const jitter = 0.72 + rng() * 0.56;
+                const count = Math.max(1, Math.round(meanUmi * jitter));
+                rawRows.push(gIdx);
+                rawCols.push(c);
+                rawVals.push(count);
+                colCounts[c]++;
+              }
+            }
+          }
+        }
+
+        const colPtr = new Int32Array(numCells + 1);
+        for (let c = 0; c < numCells; c++) colPtr[c + 1] = colPtr[c] + colCounts[c];
+        const rowIdx = new Int32Array(rawRows.length);
+        const values = new Float32Array(rawRows.length);
+        const cursor = new Int32Array(colPtr);
+
+        for (let k = 0; k < rawRows.length; k++) {
+          const dest = cursor[rawCols[k]]++;
+          rowIdx[dest] = rawRows[k];
+          values[dest] = rawVals[k];
+        }
+
+        return { numGenes, numCells, geneSymbols, barcodes, colPtr, rowIdx, values };
+      }
+
+      // Control group (~80.8% Beta, ~10.9% Alpha, ~6.3% Delta, plus minor populations)
+      const ctrlProportions = [
+        { type: 'Beta', prob: 0.808 },
+        { type: 'Alpha', prob: 0.109 },
+        { type: 'Delta', prob: 0.063 },
+        { type: 'PP', prob: 0.008 },
+        { type: 'Acinar', prob: 0.004 },
+        { type: 'Ductal', prob: 0.003 },
+        { type: 'Endothelial', prob: 0.003 },
+        { type: 'Macrophage', prob: 0.002 }
+      ];
+
+      // Treatment (Diabetic model: Beta drops to ~41.2%, Alpha rises to ~30.4%, Delta rises to ~21.4%)
+      const treatProportions = [
+        { type: 'Beta', prob: 0.412 },
+        { type: 'Alpha', prob: 0.304 },
+        { type: 'Delta', prob: 0.214 },
+        { type: 'PP', prob: 0.025 },
+        { type: 'Acinar', prob: 0.012 },
+        { type: 'Ductal', prob: 0.011 },
+        { type: 'Endothelial', prob: 0.010 },
+        { type: 'Macrophage', prob: 0.012 }
+      ];
+
+      const ctrlProfiles = {
+        Beta: { Ins1: 28, Ins2: 34 },
+        Alpha: { Gcg: 46 },
+        Delta: { Sst: 39 },
+        PP: { Ppy: 35 },
+        Acinar: { Amy2a: 24, Prss2: 22 },
+        Ductal: { Krt19: 18, Sox9: 14 },
+        Endothelial: { Pecam1: 16, Cdh5: 15 },
+        Macrophage: { Adgre1: 15, Lyz2: 19 }
+      };
+
+      const treatProfiles = {
+        Beta: { Ins1: 15, Ins2: 19 }, // Reduced insulin expression in diabetic beta cells
+        Alpha: { Gcg: 54 },
+        Delta: { Sst: 44 },
+        PP: { Ppy: 38 },
+        Acinar: { Amy2a: 25, Prss2: 23 },
+        Ductal: { Krt19: 20, Sox9: 16 },
+        Endothelial: { Pecam1: 17, Cdh5: 16 },
+        Macrophage: { Adgre1: 22, Lyz2: 26 }
+      };
+
+      const g1 = buildGroupSparse(1850, 'CTRL', ctrlProportions, ctrlProfiles);
+      const g2 = buildGroupSparse(1720, 'DIAB', treatProportions, treatProfiles);
+
+      return {
+        g1: { ...g1, sourceLabel: 'Demo_Pancreas_Control (1,850 cells)' },
+        g2: { ...g2, sourceLabel: 'Demo_Pancreas_Diabetes (1,720 cells)' }
+      };
+    }
+
+    // =========================================================================
+    // 6. Core QC, CP10K Normalization & Cell Type Classification Engine
+    //    (Exact parity with analyze_sc_dataset in scrna_web_app.py)
+    // =========================================================================
+    function analyzeScDataset(dataset, groupName, selectedMarkers, minGenes = 200, cp10kThresh = 50.0) {
+      const { numCells, geneSymbols, barcodes, colPtr, rowIdx, values } = dataset;
+
+      // Build case-insensitive gene symbol -> row index lookup
+      const geneToIdx = new Map();
+      for (let i = 0; i < geneSymbols.length; i++) {
+        const key = geneSymbols[i].trim().toLowerCase();
+        if (!geneToIdx.has(key)) {
+          geneToIdx.set(key, i);
+        }
+      }
+
+      // Map selected cell types to matched gene row indices
+      const cellTypes = Object.keys(selectedMarkers);
+      const cellMarkerRowIndices = {};
+      const matchedInfo = {};
+
+      for (const ct of cellTypes) {
+        const rows = [];
+        const found = [];
+        for (const m of selectedMarkers[ct]) {
+          const cleanM = m.trim();
+          const idx = geneToIdx.get(cleanM.toLowerCase());
+          if (idx !== undefined) {
+            rows.push(idx);
+            found.push(cleanM);
+          }
+        }
+        cellMarkerRowIndices[ct] = new Set(rows);
+        matchedInfo[ct] = found;
+      }
+
+      const classifiedCells = [];
+
+      // Iterate through each cell column in CSC sparse matrix
+      for (let c = 0; c < numCells; c++) {
+        const start = colPtr[c];
+        const end = colPtr[c + 1];
+
+        let detectedGenes = 0;
+        let totalUmi = 0;
+
+        for (let p = start; p < end; p++) {
+          const v = values[p];
+          if (v > 0) {
+            detectedGenes++;
+            totalUmi += v;
+          }
+        }
+
+        // QC filter: detected_genes >= min_genes
+        if (detectedGenes < minGenes) continue;
+
+        const normFactor = 10000.0 / Math.max(totalUmi, 1);
+        const scores = {};
+        for (const ct of cellTypes) {
+          scores[ct] = 0.0;
+        }
+
+        // Accumulate CP10K scores for marker genes expressed in this cell
+        for (let p = start; p < end; p++) {
+          const r = rowIdx[p];
+          const v = values[p];
+          if (v <= 0) continue;
+          const cp10k = v * normFactor;
+
+          for (const ct of cellTypes) {
+            if (cellMarkerRowIndices[ct].has(r)) {
+              scores[ct] += cp10k;
+            }
+          }
+        }
+
+        // Round scores to 2 decimal places & find argmax
+        let bestType = 'Other / Unclassified';
+        let maxVal = -Infinity;
+        let bestIdx = 0;
+
+        for (let i = 0; i < cellTypes.length; i++) {
+          const ct = cellTypes[i];
+          const rounded = Math.round(scores[ct] * 100) / 100;
+          scores[ct] = rounded;
+          if (scores[ct] > maxVal) {
+            maxVal = scores[ct];
+            bestIdx = i;
+          }
+        }
+
+        if (maxVal >= cp10kThresh) {
+          bestType = cellTypes[bestIdx];
+        }
+
+        classifiedCells.push({
+          Barcode: barcodes[c],
+          Group: groupName,
+          Total_UMI: Math.round(totalUmi),
+          scores,
+          Cell_Type: bestType
+        });
+      }
+
+      return { cells: classifiedCells, matchedInfo };
+    }
+
+    // =========================================================================
+    // 7. High-DPI Side-by-Side Comparison Bar Chart Renderer (HTML5 Canvas)
+    // =========================================================================
+    function renderComparisonChart(summaryRows, targetTypes) {
+      const canvas = document.getElementById('comparisonCanvas');
+      const plotRows = summaryRows.filter(r => targetTypes.includes(r.cellType));
+
+      // Use high internal resolution (2400 x 880) so PNG export is crisp (300 DPI equivalent)
+      const width = 2200;
+      const height = 840;
+      canvas.width = width;
+      canvas.height = height;
+
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, width, height);
+
+      const labels = plotRows.map(r => r.cellType.split(' (')[0]);
+      const g1Prop = plotRows.map(r => r.g1Pct);
+      const g2Prop = plotRows.map(r => r.g2Pct);
+      const g1Expr = plotRows.map(r => r.g1MeanCp10k);
+      const g2Expr = plotRows.map(r => r.g2MeanCp10k);
+
+      function drawSubplot({
+        xOffset,
+        panelWidth,
+        title,
+        yLabel,
+        val1,
+        val2,
+        formatLabel
+      }) {
+        const padLeft = 135;
+        const padRight = 55;
+        const padTop = 105;
+        const padBottom = 215;
+
+        const plotX = xOffset + padLeft;
+        const plotY = padTop;
+        const plotW = panelWidth - padLeft - padRight;
+        const plotH = height - padTop - padBottom;
+
+        const rawMax = Math.max(...val1, ...val2, 1);
+        const yMax = rawMax * 1.18;
+
+        // Title
+        ctx.fillStyle = '#0f172a';
+        ctx.font = '700 32px Inter, "Noto Sans KR", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(title, plotX + plotW / 2, 56);
+
+        // Y-axis title
+        ctx.save();
+        ctx.translate(xOffset + 42, plotY + plotH / 2);
+        ctx.rotate(-Math.PI / 2);
+        ctx.fillStyle = '#334155';
+        ctx.font = '600 25px Inter, "Noto Sans KR", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(yLabel, 0, 0);
+        ctx.restore();
+
+        // Horizontal Gridlines & Y-axis ticks
+        const numTicks = 5;
+        ctx.font = '500 22px Inter, sans-serif';
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+
+        for (let t = 0; t <= numTicks; t++) {
+          const ratio = t / numTicks;
+          const yVal = yMax * ratio;
+          const yPos = plotY + plotH - ratio * plotH;
+
+          ctx.strokeStyle = t === 0 ? '#64748b' : '#e2e8f0';
+          ctx.lineWidth = t === 0 ? 2.5 : 1.5;
+          ctx.beginPath();
+          ctx.moveTo(plotX, yPos);
+          ctx.lineTo(plotX + plotW, yPos);
+          ctx.stroke();
+
+          ctx.fillStyle = '#475569';
+          const tickStr = yMax <= 100 ? yVal.toFixed(0) : Math.round(yVal).toLocaleString();
+          ctx.fillText(tickStr, plotX - 16, yPos);
+        }
+
+        // Plot border (left + bottom + top/right light frame)
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(plotX, plotY, plotW, plotH);
+
+        // Bars
+        const n = labels.length;
+        if (n === 0) return;
+
+        const groupSlot = plotW / n;
+        const barW = Math.min(54, groupSlot * 0.34);
+        const gap = Math.max(4, barW * 0.12);
+
+        for (let i = 0; i < n; i++) {
+          const center = plotX + groupSlot * (i + 0.5);
+
+          // G1 Bar (#4C72B0)
+          const h1 = (val1[i] / yMax) * plotH;
+          const x1 = center - barW - gap / 2;
+          const y1 = plotY + plotH - h1;
+
+          ctx.fillStyle = '#4C72B0';
+          ctx.fillRect(x1, y1, barW, h1);
+
+          // G2 Bar (#DD8452)
+          const h2 = (val2[i] / yMax) * plotH;
+          const x2 = center + gap / 2;
+          const y2 = plotY + plotH - h2;
+
+          ctx.fillStyle = '#DD8452';
+          ctx.fillRect(x2, y2, barW, h2);
+
+          // Bar value labels
+          ctx.fillStyle = '#1e293b';
+          ctx.font = '700 19px Inter, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'bottom';
+          ctx.fillText(formatLabel(val1[i]), x1 + barW / 2, y1 - 6);
+          ctx.fillText(formatLabel(val2[i]), x2 + barW / 2, y2 - 6);
+
+          // Rotated X-axis tick label (-25 deg)
+          ctx.save();
+          ctx.translate(center, plotY + plotH + 18);
+          ctx.rotate((-26 * Math.PI) / 180);
+          ctx.fillStyle = '#0f172a';
+          ctx.font = '600 22px Inter, "Noto Sans KR", sans-serif';
+          ctx.textAlign = 'right';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(labels[i], 0, 0);
+          ctx.restore();
+        }
+
+        // Legend box (Top Right inside plot)
+        const legW = 245;
+        const legH = 82;
+        const legX = plotX + plotW - legW - 20;
+        const legY = plotY + 18;
+
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.94)';
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.roundRect(legX, legY, legW, legH, 10);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#4C72B0';
+        ctx.fillRect(legX + 16, legY + 16, 24, 18);
+        ctx.fillStyle = '#0f172a';
+        ctx.font = '600 20px Inter, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('G1 (Control)', legX + 50, legY + 25);
+
+        ctx.fillStyle = '#DD8452';
+        ctx.fillRect(legX + 16, legY + 48, 24, 18);
+        ctx.fillStyle = '#0f172a';
+        ctx.fillText('G2 (Treatment)', legX + 50, legY + 57);
+      }
+
+      // Left Subplot: Cell Type Proportion (%)
+      drawSubplot({
+        xOffset: 0,
+        panelWidth: width / 2,
+        title: 'Cell Type Proportion (%)',
+        yLabel: 'Percentage of Cells (%)',
+        val1: g1Prop,
+        val2: g2Prop,
+        formatLabel: v => `${v.toFixed(1)}%`
+      });
+
+      // Right Subplot: Mean Marker Expression in Classified Cells (CP10K)
+      drawSubplot({
+        xOffset: width / 2,
+        panelWidth: width / 2,
+        title: 'Mean Marker Expression in Classified Cells (CP10K)',
+        yLabel: 'Mean CP10K',
+        val1: g1Expr,
+        val2: g2Expr,
+        formatLabel: v => `${Math.round(v)}`
+      });
+    }
+
+    // =========================================================================
+    // 8. UI Rendering & Event Bindings
+    // =========================================================================
+    function getCurrentAvailableCells() {
+      const presetKey = document.getElementById('presetSelect').value;
+      const base = CELL_MARKER_PRESETS[presetKey] || {};
+      return { ...base, ...state.customCells };
+    }
+
+    function updateSelectedCountBadge() {
+      const available = getCurrentAvailableCells();
+      const count = Object.keys(available).filter(k => state.checkedMap[k]).length;
+      document.getElementById('selectedCountBadge').textContent = `${count}개 선택됨`;
+    }
+
+    function renderCellCheckboxes(resetAllToTrue = false) {
+      const grid = document.getElementById('cellCheckboxGrid');
+      const available = getCurrentAvailableCells();
+      grid.innerHTML = '';
+
+      Object.entries(available).forEach(([cellName, markers]) => {
+        if (resetAllToTrue || state.checkedMap[cellName] === undefined) {
+          state.checkedMap[cellName] = true;
+        }
+        const isChecked = !!state.checkedMap[cellName];
+        const isCustom = !!state.customCells[cellName];
+
+        const card = document.createElement('label');
+        card.className = `flex items-start gap-3 p-3.5 rounded-xl border transition cursor-pointer select-none ${
+          isChecked
+            ? 'border-teal-500 bg-teal-50/50 shadow-xs'
+            : 'border-slate-200 bg-white hover:bg-slate-50'
+        }`;
+
+        const checkbox = document.createElement('input');
+        checkbox.type = 'checkbox';
+        checkbox.checked = isChecked;
+        checkbox.className = 'mt-1 w-4 h-4 rounded text-teal-600 focus:ring-teal-500 border-slate-300 cursor-pointer';
+        checkbox.addEventListener('change', () => {
+          state.checkedMap[cellName] = checkbox.checked;
+          renderCellCheckboxes(false);
+        });
+
+        const textWrap = document.createElement('div');
+        textWrap.className = 'min-w-0 flex-1';
+
+        const titleRow = document.createElement('div');
+        titleRow.className = 'flex items-center gap-1.5 flex-wrap';
+
+        const titleSpan = document.createElement('span');
+        titleSpan.className = 'text-xs sm:text-sm font-bold text-slate-900 break-words';
+        titleSpan.textContent = cellName;
+        titleRow.appendChild(titleSpan);
+
+        if (isCustom) {
+          const tag = document.createElement('span');
+          tag.className = 'px-1.5 py-0.2 text-[10px] font-bold rounded bg-indigo-100 text-indigo-700';
+          tag.textContent = '직접추가';
+          titleRow.appendChild(tag);
+        }
+
+        const markerSpan = document.createElement('div');
+        markerSpan.className = 'mt-1 text-xs font-mono text-teal-800 bg-white/90 border border-slate-200/80 rounded-md px-2 py-0.5 inline-block';
+        markerSpan.textContent = markers.join(', ');
+
+        textWrap.appendChild(titleRow);
+        textWrap.appendChild(markerSpan);
+
+        card.appendChild(checkbox);
+        card.appendChild(textWrap);
+        grid.appendChild(card);
+      });
+
+      updateSelectedCountBadge();
+    }
+
+    function renderCustomCellTags() {
+      const listEl = document.getElementById('customCellList');
+      listEl.innerHTML = '';
+      Object.entries(state.customCells).forEach(([name, markers]) => {
+        const chip = document.createElement('span');
+        chip.className = 'inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-50 border border-indigo-200 text-xs font-semibold text-indigo-900';
+        chip.innerHTML = `<span>${name} (${markers.join(', ')})</span>`;
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'text-indigo-500 hover:text-rose-600 font-bold cursor-pointer';
+        delBtn.textContent = '✕';
+        delBtn.addEventListener('click', () => {
+          delete state.customCells[name];
+          delete state.checkedMap[name];
+          renderCustomCellTags();
+          renderCellCheckboxes(false);
+        });
+
+        chip.appendChild(delBtn);
+        listEl.appendChild(chip);
+      });
+    }
+
+    function updateGroupStatusUI(groupNum, dataset) {
+      const badge = document.getElementById(groupNum === 1 ? 'g1StatusBadge' : 'g2StatusBadge');
+      const meta = document.getElementById(groupNum === 1 ? 'g1MetaInfo' : 'g2MetaInfo');
+
+      if (!dataset) {
+        badge.textContent = '대기 중';
+        badge.className = 'px-2.5 py-0.5 text-xs font-semibold rounded-full bg-slate-200 text-slate-600';
+        meta.textContent = '파일을 선택하거나 데모 데이터를 불러오세요.';
+        return;
+      }
+
+      badge.textContent = '로드 완료';
+      badge.className = groupNum === 1
+        ? 'px-2.5 py-0.5 text-xs font-bold rounded-full bg-sky-600 text-white'
+        : 'px-2.5 py-0.5 text-xs font-bold rounded-full bg-orange-600 text-white';
+
+      meta.innerHTML = `
+        <span class="font-bold text-slate-800">${dataset.sourceLabel}</span><br/>
+        <span>유전자 수: <strong>${dataset.numGenes.toLocaleString()}</strong>개 · 총 세포 바코드: <strong>${dataset.numCells.toLocaleString()}</strong>개</span>
+      `;
+    }
+
+    // Toggle Archive vs Split vs Matrix Table Upload Mode
+    function setUploadMode(mode) {
+      state.uploadMode = mode;
+      const activeCls = 'px-3 py-1.5 rounded-lg bg-white text-slate-900 shadow-sm transition cursor-pointer';
+      const inactiveCls = 'px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition cursor-pointer';
+
+      document.getElementById('modeArchiveBtn').className = mode === 'archive' ? activeCls : inactiveCls;
+      document.getElementById('modeSplitBtn').className = mode === 'split' ? activeCls : inactiveCls;
+      document.getElementById('modeMatrixTableBtn').className = mode === 'table' ? activeCls : inactiveCls;
+
+      document.getElementById('g1ArchiveBox').classList.toggle('hidden', mode !== 'archive');
+      document.getElementById('g2ArchiveBox').classList.toggle('hidden', mode !== 'archive');
+      document.getElementById('g1SplitBox').classList.toggle('hidden', mode !== 'split');
+      document.getElementById('g2SplitBox').classList.toggle('hidden', mode !== 'split');
+      document.getElementById('g1TableBox').classList.toggle('hidden', mode !== 'table');
+      document.getElementById('g2TableBox').classList.toggle('hidden', mode !== 'table');
+    }
+
+    // Handle Single CSV / TSV Table Upload
+    async function handleMatrixTableUpload(groupNum, file) {
+      if (!file) return;
+      showParseError(null);
+      try {
+        showToast(`Group ${groupNum} 발현 행렬 표 파일을 읽고 있습니다...`, 'info');
+        const ds = await load10xFromMatrixTableFile(file);
+        if (groupNum === 1) state.g1Dataset = ds;
+        else state.g2Dataset = ds;
+        updateGroupStatusUI(groupNum, ds);
+        showToast(`Group ${groupNum} 로드 완료 (${ds.numGenes.toLocaleString()}개 유전자 · ${ds.numCells.toLocaleString()}개 세포)`, 'success');
+      } catch (err) {
+        if (groupNum === 1) state.g1Dataset = null;
+        else state.g2Dataset = null;
+        updateGroupStatusUI(groupNum, null);
+        showParseError(err.message);
+        showToast(`Group ${groupNum} 표 파일 읽기 오류`, 'error');
+      }
+    }
+
+    // Handle Archive File Uploads
+    async function handleArchiveUpload(groupNum, file) {
+      if (!file) return;
+      showParseError(null);
+      try {
+        showToast(`Group ${groupNum} 압축 파일을 읽고 있습니다...`, 'info');
+        const ds = await load10xFromArchiveFile(file);
+        if (groupNum === 1) state.g1Dataset = ds;
+        else state.g2Dataset = ds;
+        updateGroupStatusUI(groupNum, ds);
+        showToast(`Group ${groupNum} 로드 완료 (${ds.numCells.toLocaleString()}개 세포)`, 'success');
+      } catch (err) {
+        if (groupNum === 1) state.g1Dataset = null;
+        else state.g2Dataset = null;
+        updateGroupStatusUI(groupNum, null);
+        showParseError(err.message);
+        showToast(`Group ${groupNum} 파일 읽기 오류`, 'error');
+      }
+    }
+
+    // Handle 3-File Split Uploads
+    async function handleSplitUpload(groupNum) {
+      const mtxInput = document.getElementById(groupNum === 1 ? 'g1MtxInput' : 'g2MtxInput');
+      const genesInput = document.getElementById(groupNum === 1 ? 'g1GenesInput' : 'g2GenesInput');
+      const bcInput = document.getElementById(groupNum === 1 ? 'g1BarcodesInput' : 'g2BarcodesInput');
+
+      if (!mtxInput.files[0] || !genesInput.files[0] || !bcInput.files[0]) {
+        return;
+      }
+
+      showParseError(null);
+      try {
+        showToast(`Group ${groupNum} 3개 파일을 병합 파싱 중입니다...`, 'info');
+        const ds = await load10xFromThreeFiles(mtxInput.files[0], genesInput.files[0], bcInput.files[0]);
+        if (groupNum === 1) state.g1Dataset = ds;
+        else state.g2Dataset = ds;
+        updateGroupStatusUI(groupNum, ds);
+        showToast(`Group ${groupNum} 로드 완료 (${ds.numCells.toLocaleString()}개 세포)`, 'success');
+      } catch (err) {
+        if (groupNum === 1) state.g1Dataset = null;
+        else state.g2Dataset = null;
+        updateGroupStatusUI(groupNum, null);
+        showParseError(err.message);
+        showToast(`Group ${groupNum} 파일 읽기 오류`, 'error');
+      }
+    }
+
+    // Load Demo Data Handler
+    function loadDemoData() {
+      showParseError(null);
+      const demo = generateDemoPancreasDatasets();
+      state.g1Dataset = demo.g1;
+      state.g2Dataset = demo.g2;
+      updateGroupStatusUI(1, demo.g1);
+      updateGroupStatusUI(2, demo.g2);
+
+      // Select Pancreas preset & check all
+      const presetSelect = document.getElementById('presetSelect');
+      presetSelect.value = "췌장 / 당뇨병 모델 (Pancreas & Diabetes)";
+      state.checkedMap = {};
+      renderCellCheckboxes(true);
+
+      showToast('췌장/당뇨병 모델 데모 데이터(대조군 1,850개 vs 실험군 1,720개 세포)가 로드되었습니다!', 'success');
+    }
+
+    // Run Full Analysis
+    function runAnalysis() {
+      showParseError(null);
+
+      if (!state.g1Dataset || !state.g2Dataset) {
+        showToast('대조군(Group 1)과 실험군(Group 2) 데이터를 모두 입력하거나 데모 데이터를 불러와 주세요.', 'warning');
+        return;
+      }
+
+      const available = getCurrentAvailableCells();
+      const selectedMarkers = {};
+      for (const [cellName, markers] of Object.entries(available)) {
+        if (state.checkedMap[cellName]) {
+          selectedMarkers[cellName] = markers;
+        }
+      }
+
+      const targetTypes = Object.keys(selectedMarkers);
+      if (targetTypes.length < 1) {
+        showToast('최소 1개 이상의 세포 유형을 선택해 주세요.', 'warning');
+        return;
+      }
+
+      const minGenes = Math.max(1, parseInt(document.getElementById('minGenesInput').value, 10) || 200);
+      const cp10kThresh = Math.max(0, parseFloat(document.getElementById('cp10kThreshInput').value) || 50.0);
+
+      const res1 = analyzeScDataset(state.g1Dataset, 'G1_Control', selectedMarkers, minGenes, cp10kThresh);
+      const res2 = analyzeScDataset(state.g2Dataset, 'G2_Treatment', selectedMarkers, minGenes, cp10kThresh);
+
+      const dfG1 = res1.cells;
+      const dfG2 = res2.cells;
+
+      if (dfG1.length === 0 || dfG2.length === 0) {
+        showParseError(
+          `QC 필터링(최소 발현 유전자 수 >= ${minGenes}) 후 남은 세포가 없습니다.\n` +
+          `G1 통과 세포: ${dfG1.length}개 / G2 통과 세포: ${dfG2.length}개. '고급 분석 파라미터 설정'에서 min_genes 값을 낮춰 다시 시도해 주세요.`
+        );
+        return;
+      }
+
+      // Compute Summary Table Rows
+      const summaryRows = [];
+      const allCategories = [...targetTypes, 'Other / Unclassified'];
+
+      for (const ct of allCategories) {
+        const sub1 = dfG1.filter(c => c.Cell_Type === ct);
+        const sub2 = dfG2.filter(c => c.Cell_Type === ct);
+
+        const g1Pct = Number(((sub1.length / dfG1.length) * 100).toFixed(2));
+        const g2Pct = Number(((sub2.length / dfG2.length) * 100).toFixed(2));
+
+        let g1MeanCp10k = null;
+        let g2MeanCp10k = null;
+
+        if (selectedMarkers[ct]) {
+          g1MeanCp10k = sub1.length > 0
+            ? Number((sub1.reduce((acc, row) => acc + row.scores[ct], 0) / sub1.length).toFixed(2))
+            : 0.0;
+          g2MeanCp10k = sub2.length > 0
+            ? Number((sub2.reduce((acc, row) => acc + row.scores[ct], 0) / sub2.length).toFixed(2))
+            : 0.0;
+        }
+
+        summaryRows.push({
+          cellType: ct,
+          g1Count: sub1.length,
+          g1Pct,
+          g2Count: sub2.length,
+          g2Pct,
+          g1MeanCp10k,
+          g2MeanCp10k
+        });
+      }
+
+      state.lastResults = {
+        summaryRows,
+        allCells: [...dfG1, ...dfG2],
+        targetTypes
+      };
+
+      // Update Success Banner
+      const resultsSection = document.getElementById('resultsSection');
+      resultsSection.classList.remove('hidden');
+
+      document.getElementById('successBannerText').textContent =
+        `분석 완료! 대조군 ${dfG1.length.toLocaleString()}개 세포 vs 실험군 ${dfG2.length.toLocaleString()}개 세포 분류 성공`;
+
+      const totalMatchedGenes = Object.values(res1.matchedInfo).flat().length;
+      document.getElementById('matchedGenesSummary').textContent =
+        `선택된 ${targetTypes.length}개 세포 유형 · 매칭된 마커 유전자 ${totalMatchedGenes}개`;
+
+      // Render Summary Table
+      const tbody = document.getElementById('summaryTableBody');
+      tbody.innerHTML = '';
+
+      summaryRows.forEach(row => {
+        const isOther = row.cellType === 'Other / Unclassified';
+        const tr = document.createElement('tr');
+        tr.className = isOther ? 'bg-slate-50/90 text-slate-600 font-medium' : 'hover:bg-slate-50/80 transition';
+
+        tr.innerHTML = `
+          <td class="px-4 py-3 font-bold ${isOther ? 'text-slate-500 italic' : 'text-slate-900'}">${row.cellType}</td>
+          <td class="px-4 py-3 text-right font-mono">${row.g1Count.toLocaleString()}</td>
+          <td class="px-4 py-3 text-right font-mono font-bold text-sky-700">${row.g1Pct.toFixed(2)}%</td>
+          <td class="px-4 py-3 text-right font-mono">${row.g2Count.toLocaleString()}</td>
+          <td class="px-4 py-3 text-right font-mono font-bold text-orange-700">${row.g2Pct.toFixed(2)}%</td>
+          <td class="px-4 py-3 text-right font-mono">${row.g1MeanCp10k === null ? '-' : row.g1MeanCp10k.toFixed(2)}</td>
+          <td class="px-4 py-3 text-right font-mono">${row.g2MeanCp10k === null ? '-' : row.g2MeanCp10k.toFixed(2)}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      // Render Side-by-Side Comparison Bar Chart
+      renderComparisonChart(summaryRows, targetTypes);
+
+      // Smooth scroll to results
+      resultsSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      showToast('세포 유형 분류 및 그룹 비교 분석이 완료되었습니다.', 'success');
+    }
+
+    // =========================================================================
+    // 9. CSV & PNG Download Helpers
+    // =========================================================================
+    function downloadTextFile(content, filename, mimeType) {
+      // Prepend UTF-8 BOM (\uFEFF) so Excel opens Korean CSV cleanly
+      const blob = new Blob(['\uFEFF' + content], { type: mimeType });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    function escapeCsvCell(val) {
+      if (val === null || val === undefined) return '';
+      const str = String(val);
+      if (str.includes(',') || str.includes('"') || str.includes('\n')) {
+        return `"${str.replace(/"/g, '""')}"`;
+      }
+      return str;
+    }
+
+    function downloadSummaryCsv() {
+      if (!state.lastResults) return;
+      const headers = [
+        '세포_유형 (Cell_Type)',
+        'G1_세포수',
+        'G1_비율(%)',
+        'G2_세포수',
+        'G2_비율(%)',
+        'G1_해당세포_마커평균CP10K',
+        'G2_해당세포_마커평균CP10K'
+      ];
+      const lines = [headers.map(escapeCsvCell).join(',')];
+
+      for (const r of state.lastResults.summaryRows) {
+        lines.push([
+          r.cellType,
+          r.g1Count,
+          r.g1Pct,
+          r.g2Count,
+          r.g2Pct,
+          r.g1MeanCp10k === null ? '' : r.g1MeanCp10k,
+          r.g2MeanCp10k === null ? '' : r.g2MeanCp10k
+        ].map(escapeCsvCell).join(','));
+      }
+
+      downloadTextFile(lines.join('\r\n'), 'scRNA_group_comparison_summary.csv', 'text/csv;charset=utf-8;');
+    }
+
+    function downloadAllCellsCsv() {
+      if (!state.lastResults) return;
+      const { allCells, targetTypes } = state.lastResults;
+      const headers = [
+        'Barcode',
+        'Group',
+        'Total_UMI',
+        ...targetTypes.map(ct => `${ct}_CP10K`),
+        'Cell_Type'
+      ];
+      const lines = [headers.map(escapeCsvCell).join(',')];
+
+      for (const c of allCells) {
+        lines.push([
+          c.Barcode,
+          c.Group,
+          c.Total_UMI,
+          ...targetTypes.map(ct => c.scores[ct]),
+          c.Cell_Type
+        ].map(escapeCsvCell).join(','));
+      }
+
+      downloadTextFile(lines.join('\r\n'), 'scRNA_all_classified_cells.csv', 'text/csv;charset=utf-8;');
+    }
+
+    function downloadChartPng() {
+      if (!state.lastResults) return;
+      const canvas = document.getElementById('comparisonCanvas');
+      canvas.toBlob(blob => {
+        if (!blob) return;
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'scRNA_comparison_chart.png';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      }, 'image/png');
+    }
+
+    // =========================================================================
+    // 10. Initialization on Window Load
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      // Populate Preset Select
+      const presetSelect = document.getElementById('presetSelect');
+      Object.keys(CELL_MARKER_PRESETS).forEach(key => {
+        const opt = document.createElement('option');
+        opt.value = key;
+        opt.textContent = key;
+        presetSelect.appendChild(opt);
+      });
+
+      presetSelect.addEventListener('change', () => {
+        state.checkedMap = {};
+        renderCellCheckboxes(true);
+      });
+
+      document.getElementById('btnSelectAllCells').addEventListener('click', () => {
+        const available = getCurrentAvailableCells();
+        Object.keys(available).forEach(k => (state.checkedMap[k] = true));
+        renderCellCheckboxes(false);
+      });
+
+      document.getElementById('btnDeselectAllCells').addEventListener('click', () => {
+        const available = getCurrentAvailableCells();
+        Object.keys(available).forEach(k => (state.checkedMap[k] = false));
+        renderCellCheckboxes(false);
+      });
+
+      // Custom Cell Type Add
+      document.getElementById('btnAddCustomCell').addEventListener('click', () => {
+        const nameInput = document.getElementById('customCellName');
+        const genesInput = document.getElementById('customMarkerGenes');
+        const cName = nameInput.value.trim();
+        const markers = genesInput.value
+          .split(',')
+          .map(s => s.trim())
+          .filter(Boolean);
+
+        if (!cName || markers.length === 0) {
+          showToast('새 세포 유형 이름과 마커 유전자(쉼표 구분)를 모두 입력해 주세요.', 'warning');
+          return;
+        }
+
+        state.customCells[cName] = markers;
+        state.checkedMap[cName] = true;
+        nameInput.value = '';
+        genesInput.value = '';
+        renderCustomCellTags();
+        renderCellCheckboxes(false);
+        showToast(`'${cName}' 세포 유형이 추가되었습니다.`, 'success');
+      });
+
+      // Mode Switches
+      document.getElementById('modeArchiveBtn').addEventListener('click', () => setUploadMode('archive'));
+      document.getElementById('modeSplitBtn').addEventListener('click', () => setUploadMode('split'));
+      document.getElementById('modeMatrixTableBtn').addEventListener('click', () => setUploadMode('table'));
+
+      // File Inputs
+      document.getElementById('g1ArchiveInput').addEventListener('change', e => handleArchiveUpload(1, e.target.files[0]));
+      document.getElementById('g2ArchiveInput').addEventListener('change', e => handleArchiveUpload(2, e.target.files[0]));
+      document.getElementById('g1TableInput').addEventListener('change', e => handleMatrixTableUpload(1, e.target.files[0]));
+      document.getElementById('g2TableInput').addEventListener('change', e => handleMatrixTableUpload(2, e.target.files[0]));
+
+      ['g1MtxInput', 'g1GenesInput', 'g1BarcodesInput'].forEach(id => {
+        document.getElementById(id).addEventListener('change', () => handleSplitUpload(1));
+      });
+      ['g2MtxInput', 'g2GenesInput', 'g2BarcodesInput'].forEach(id => {
+        document.getElementById(id).addEventListener('change', () => handleSplitUpload(2));
+      });
+
+      // Demo Buttons
+      document.getElementById('btnLoadDemoTop').addEventListener('click', loadDemoData);
+      document.getElementById('btnLoadDemoCard').addEventListener('click', loadDemoData);
+
+      // Run Analysis
+      document.getElementById('btnRunAnalysis').addEventListener('click', runAnalysis);
+
+      // Download Buttons
+      document.getElementById('btnDownloadSummaryCsv').addEventListener('click', downloadSummaryCsv);
+      document.getElementById('btnDownloadAllCellsCsv').addEventListener('click', downloadAllCellsCsv);
+      document.getElementById('btnDownloadChartPng').addEventListener('click', downloadChartPng);
+
+      // Initial render
+      renderCellCheckboxes(true);
+    });
+  </script>
+</body>
+</html>
